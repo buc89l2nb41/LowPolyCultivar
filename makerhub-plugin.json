@@ -1,0 +1,27 @@
+{
+  "manifestVersion": 1,
+  "id": "lowpoly-cultivar",
+  "name": "Low Poly Cultivar",
+  "summary": "GLB를 gltfpack 프리셋 여러 개로 줄이고, 원본과 비슷한 것 중 가장 가벼운 결과를 고릅니다.",
+  "requires": { "node": ">=20" },
+  "install": {
+    "check": ["node_modules/@modelcontextprotocol/sdk", "node_modules/tsx", "tools/gltfpack/gltfpack.exe"],
+    "command": "npm run setup"
+  },
+  "mcp": { "command": "node --import tsx server/mcp/server.ts" },
+  "startTimeoutSec": 60,
+  "env": [],
+  "files": { "inputs": ["glb"], "outputs": ["glb", "json"], "outputDir": "output/mcp" },
+  "actions": {
+    "cultivate_glb": {
+      "paid": false,
+      "produces": ["glb", "json"],
+      "test": { "arguments": { "input": "test-duck.glb" }, "requiresFiles": ["test-duck.glb"] }
+    },
+    "cultivate_folder": {
+      "paid": false,
+      "produces": ["glb", "json"]
+    }
+  },
+  "docs": ["README.md"]
+}

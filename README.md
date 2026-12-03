@@ -269,6 +269,21 @@ npm run batch -- --in <glb-파일이-있는-폴더>
 
 결과는 `output/<YYYY-MM-DD_HHMMSS>/` 에 저장됩니다.
 
+### MCP 플러그인으로 쓰기
+
+포트를 열지 않는 stdio MCP 서버로도 쓸 수 있습니다. MakerHub에 붙이거나(`makerhub-plugin.json`), Claude Code 같은 MCP 클라이언트에 바로 등록합니다. 돈이 드는 도구는 없습니다.
+
+```bash
+npm run mcp
+```
+
+| 도구 | 하는 일 |
+|------|---------|
+| `cultivate_glb` | GLB 하나를 위 파이프라인으로 줄이고, 줄인 `.glb`와 `report.json`(면 수, 용량, 고른 프리셋, 유사도)을 남깁니다 |
+| `cultivate_folder` | 폴더 안 `.glb`를 하나씩 같은 방식으로 줄입니다. 취소하면 지금 파일을 마친 뒤 멈춥니다 |
+
+결과는 `output/mcp/<작업 번호>/`에 저장됩니다 (`HUB_OUTPUT_DIR`가 있으면 그 폴더). 웹 화면(3D 비교)은 지금처럼 `npm run dev`로 따로 엽니다.
+
 ---
 
 ## 필요한 프로그램 요약
