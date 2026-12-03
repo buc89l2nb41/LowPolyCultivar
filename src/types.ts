@@ -69,19 +69,3 @@ export interface CultivateResponse {
   rootOriginal: RootOriginal;
   batch: BatchResult;
 }
-
-export type SpriteVerdict = "similar" | "caution" | "different";
-
-export interface SpriteEntryResult {
-  id: string;
-  rank: number;
-  meanDiff: number;
-  maxDiff: number;
-  perAngle: number[];
-}
-
-export interface SpriteCompareResponse {
-  cellSize: number;
-  angleCount: number;
-  entries: SpriteEntryResult[];
-}

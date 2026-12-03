@@ -1,30 +1,900 @@
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+
 :root {
-  color-scheme: dark;
-  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+  --ground: #dfe7da;
+  --stage: #edf2e8;
+  --sheet: #fafcf7;
+  --ink: #14231a;
+  --soft: #52645a;
+  --line: #c5d1c0;
+  --bloom: #d42a68;
+  --good: #23834a;
+  --warn: #9a6100;
+  --amber: #e0a12b;
+  --bad: #bd3a26;
+  --r: 14px;
+  font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", system-ui, sans-serif;
+  font-size: 16px;
   line-height: 1.5;
-  font-weight: 400;
-  color: #e8edf5;
-  background: #0b0f14;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
+  color: var(--ink);
+  background: var(--ground);
+  word-break: keep-all;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
-body {
+body,
+h1,
+h2,
+p,
+ul,
+fieldset {
   margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
+  padding: 0;
+  border: 0;
 }
 
-#root {
-  min-height: 100vh;
+fieldset {
+  min-width: 0;
+}
+
+ul {
+  list-style: none;
 }
 
 button,
 input {
   font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--bloom);
+  outline-offset: 2px;
+}
+
+.app {
+  height: 100dvh;
+  min-height: 600px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 20px 20px;
+}
+
+/* 위쪽 줄 */
+.top {
+  flex: none;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.brand {
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.top-file {
+  min-width: 0;
+  color: var(--soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top .btn {
+  margin-left: auto;
+}
+
+/* 버튼 */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 16px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sheet);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.btn:hover {
+  border-color: var(--ink);
+}
+
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.btn-main {
+  min-height: 52px;
+  padding: 0 26px;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--sheet);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.btn-main:hover {
+  background: #23402f;
+}
+
+.btn input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  font-size: 0;
+  cursor: pointer;
+}
+
+.btn:has(:focus-visible) {
+  outline: 3px solid var(--bloom);
+  outline-offset: 2px;
+}
+
+.segment {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 10px;
+  background: #d6e0d1;
+}
+
+.segment button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.segment button[aria-pressed="true"] {
+  background: var(--sheet);
+  box-shadow: 0 1px 3px rgb(20 35 26 / 0.22);
+}
+
+/* 첫 화면 */
+.landing {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(400px, 5fr) 7fr;
+  gap: 20px;
+}
+
+.intro {
+  align-self: center;
+  padding: 0 16px 32px 24px;
+}
+
+.intro h1 {
+  font-size: clamp(38px, 4vw, 64px);
+  font-weight: 800;
+  line-height: 1.16;
+  letter-spacing: -0.04em;
+}
+
+.intro h1 + p {
+  max-width: 27em;
+  margin-top: 20px;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--soft);
+}
+
+.intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 32px;
+}
+
+.intro-actions .btn {
+  min-height: 52px;
+}
+
+.hint {
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+/* 3D 비교 */
+.stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--r);
+  background: var(--stage);
+}
+
+.stage-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.stage canvas:active {
+  cursor: grabbing;
+}
+
+.stage-problem {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.stage-tag {
+  position: absolute;
+  top: 18px;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.stage-tag span {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+}
+
+.stage-tag strong {
+  font-size: clamp(24px, 2.3vw, 38px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-tag b {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-tag-before {
+  left: 24px;
+}
+
+.stage-tag-after {
+  right: 24px;
+  text-align: right;
+}
+
+.stage-tag-after strong {
+  color: var(--bloom);
+}
+
+.stage-tools {
+  position: absolute;
+  bottom: 18px;
+  left: 20px;
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.stage-tools .segment {
+  pointer-events: auto;
+}
+
+.divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 44px;
+  margin-left: -22px;
+  cursor: ew-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.divider::before {
+  content: "";
+  position: absolute;
+  inset: 0 21px;
+  background: var(--bloom);
+}
+
+.divider i {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  border-radius: 50%;
+  background: var(--bloom);
+  transition: transform 0.15s;
+}
+
+.divider i::before,
+.divider i::after {
+  content: "";
+  position: absolute;
+  top: 16px;
+  width: 8px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 0 2.5px 2.5px;
+}
+
+.divider i::before {
+  left: 11px;
+  transform: rotate(45deg);
+}
+
+.divider i::after {
+  right: 11px;
+  transform: rotate(225deg);
+}
+
+.divider:hover i,
+.divider:focus-visible i {
+  transform: scale(1.14);
+}
+
+.divider-fixed {
+  pointer-events: none;
+}
+
+/* 모델 하나 */
+.trial {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 320px;
+  gap: 14px 16px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  padding: 22px;
+  overflow-y: auto;
+  border-radius: var(--r);
+  background: var(--sheet);
+}
+
+.panel h2 {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.panel-state p {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.panel .verdict-similar {
+  color: var(--good);
+}
+
+.panel .verdict-caution {
+  color: var(--warn);
+}
+
+.panel .verdict-different {
+  color: var(--bad);
+}
+
+.weight-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+}
+
+.weight-now {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  white-space: nowrap;
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+.weight-now strong {
+  font-size: 26px;
+  color: var(--bloom);
+  letter-spacing: -0.03em;
+}
+
+.weight-now small {
+  margin-left: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.weight-bar {
+  height: 8px;
+  margin: 6px 0 5px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #dde5d8;
+}
+
+.weight-bar i {
+  display: block;
+  height: 100%;
+  background: var(--bloom);
+  transform-origin: left;
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.weight-was {
+  font-size: 13px;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.textures legend {
+  padding: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+}
+
+.textures .segment {
+  display: flex;
+}
+
+.textures .segment button {
+  flex: 1 1 auto;
+  padding: 0 4px;
+  font-size: 13px;
+}
+
+.notice {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8e6df;
+  color: #7d2415;
+  font-size: 14px;
+}
+
+.intro .notice {
+  margin-top: 16px;
+}
+
+.panel-end {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.work span {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.work i {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #c9d5c4;
+}
+
+.work b {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transform-origin: left;
+  transition: transform 0.2s linear;
+}
+
+.work-open b {
+  width: 35%;
+  animation: sweep 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes sweep {
+  to {
+    transform: translateX(186%);
+  }
+}
+
+/* 직접 조정 */
+.tune {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.tune summary {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+  cursor: pointer;
+}
+
+.tune-slider {
+  display: block;
+  margin-top: 14px;
+  font-size: 14px;
+}
+
+.tune-slider span {
+  display: flex;
+  justify-content: space-between;
+}
+
+.tune input {
+  accent-color: var(--ink);
+}
+
+.tune-slider input {
+  width: 100%;
+}
+
+.tune-check {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.tune-actions {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.tune code {
+  font-size: 12px;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+/* 줄인 결과들 */
+.strip {
+  grid-column: 1 / -1;
+  min-width: 0;
+  min-height: 130px;
+}
+
+.strip-cells {
+  display: flex;
+  gap: 3px;
+  height: 108px;
+  padding: 22px 2px 0;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+.strip-key {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.strip-key span::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 5px;
+  margin-right: 6px;
+  vertical-align: 3px;
+  background: var(--good);
+}
+
+.strip-key .key-caution::before {
+  background: var(--amber);
+}
+
+.strip-key .key-different::before {
+  background: var(--bad);
+}
+
+.cell {
+  position: relative;
+  flex: 1 0 28px;
+  height: 62px;
+  padding: 0;
+  border: 0;
+  border-bottom: 5px solid var(--line);
+  border-radius: 6px 6px 0 0;
+  background: none;
+  user-select: none;
+  transition: background 0.15s;
+}
+
+.cell:disabled {
+  cursor: default;
+}
+
+.cell img {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 54px;
+  height: 54px;
+  transform: translateX(-50%);
+  animation: sprout 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+@keyframes sprout {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.2);
+  }
+}
+
+.cell > i {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: #a9b8a4;
+}
+
+.cell-similar {
+  border-color: var(--good);
+}
+
+.cell-caution {
+  border-color: var(--amber);
+}
+
+.cell-different {
+  border-color: var(--bad);
+}
+
+.cell b,
+.cell em {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-style: normal;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.cell b {
+  top: 100%;
+  margin-top: 4px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+}
+
+.cell em {
+  bottom: 100%;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--bloom);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.cell[aria-pressed="true"] b {
+  opacity: 1;
+}
+
+.cell[aria-pressed="true"] {
+  background: var(--sheet);
+}
+
+/* 모델 여러 개 */
+.queue {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) 300px;
+  gap: 16px;
+}
+
+.queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.queue-list ul {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+}
+
+.row[aria-pressed="true"] {
+  background: var(--sheet);
+}
+
+.row img,
+.row > i {
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+
+.row span {
+  min-width: 0;
+}
+
+.row strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row small {
+  font-size: 13px;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.row-now small {
+  color: var(--bloom);
+  font-weight: 600;
+}
+
+.queue-path {
+  font-size: 13px;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+
+.drop-veil {
+  position: fixed;
+  inset: 12px;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--bloom);
+  border-radius: 20px;
+  background: rgb(237 242 232 / 0.94);
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  .app {
+    height: auto;
+    min-height: 100dvh;
+    padding: 0 16px 16px;
+  }
+
+  .landing,
+  .trial,
+  .queue {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .stage {
+    flex: none;
+    height: 56vh;
+  }
+
+  .intro {
+    align-self: auto;
+    padding: 16px 0;
+  }
+
+  .panel {
+    overflow: visible;
+  }
+
+  .trial .panel,
+  .queue-list {
+    order: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 9;
+  transform: translateX(-50%);
+}
+
+.panel-state b {
+  font-weight: 700;
+}
+
+/* 1280×720처럼 낮은 화면에서도 패널이 한눈에 들어오게 합니다. */
+@media (min-width: 901px) and (max-height: 780px) {
+  .trial .panel {
+    gap: 12px;
+    padding: 16px 22px 14px;
+  }
+
+  .trial .weight-now {
+    font-size: 32px;
+    line-height: 1.1;
+  }
+
+  .trial .btn-main {
+    min-height: 46px;
+  }
+
+  .trial .tune {
+    padding-top: 10px;
+  }
+
+  .trial .panel-end {
+    gap: 8px;
+  }
 }

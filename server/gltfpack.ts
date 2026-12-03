@@ -129,8 +129,9 @@ export async function analyzeWithGltfpack(
 
   await runGltfpack(inputPath, outputPath, ["-si", "1"], reportPath);
 
+  // 용량은 분석용으로 다시 만든 파일이 아니라 실제 입력 파일 기준
   const [fileStat, report] = await Promise.all([
-    stat(outputPath),
+    stat(inputPath),
     readReport(reportPath),
   ]);
 

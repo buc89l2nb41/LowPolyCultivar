@@ -1,295 +1,136 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
-import { cultivate, fetchPresetCount, finetune, recultivate } from "./api";
-import { CultivarRowComparison } from "./components/CultivarRowComparison";
-import { BatchFolderPanel } from "./components/BatchFolderPanel";
-import { ParamEditor } from "./components/ParamEditor";
-import type {
-  BatchResult,
-  CultivateResponse,
-  CultivarResult,
-  GltfpackParams,
-  RootOriginal,
-} from "./types";
-import { formatBytes, formatNumber } from "./utils";
-import "./App.css";
+import { useEffect, useRef, useState } from "react";
+import { QueueView } from "./components/QueueView";
+import { Stage } from "./components/Stage";
+import { TrialView } from "./components/TrialView";
+import { filesFromDrop, usableModels } from "./lib/files";
 
-function appendResponse(
-  data: CultivateResponse,
-  setWorkspaceId: (id: string) => void,
-  setRootOriginal: (r: RootOriginal) => void,
-  setAllCultivars: Dispatch<SetStateAction<CultivarResult[]>>,
-  setBatches: Dispatch<SetStateAction<BatchResult[]>>,
-) {
-  setWorkspaceId(data.workspaceId);
-  setRootOriginal(data.rootOriginal);
-  setAllCultivars((prev) => [...prev, ...data.batch.cultivars]);
-  setBatches((prev) => [...prev, data.batch]);
-}
-
-function replaceWithBatch(
-  data: CultivateResponse,
-  setWorkspaceId: (id: string) => void,
-  setRootOriginal: (r: RootOriginal) => void,
-  setAllCultivars: Dispatch<SetStateAction<CultivarResult[]>>,
-  setBatches: Dispatch<SetStateAction<BatchResult[]>>,
-) {
-  setWorkspaceId(data.workspaceId);
-  setRootOriginal(data.rootOriginal);
-  setAllCultivars(data.batch.cultivars);
-  setBatches([data.batch]);
-}
+// 실제로 이 도구로 줄인 나무 모델입니다 (README의 실측 예시와 같은 파일).
+const SAMPLE = { url: "/samples/tree.glb", faces: 17559, bytes: 2_593_948 };
+const SAMPLE_LIGHT = { url: "/samples/tree-light.glb", faces: 5715, bytes: 102_320 };
 
 export default function App() {
-  const [file, setFile] = useState<File | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
-  const [rootOriginal, setRootOriginal] = useState<RootOriginal | null>(null);
-  const [allCultivars, setAllCultivars] = useState<CultivarResult[]>([]);
-  const [batches, setBatches] = useState<BatchResult[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [tuneParams, setTuneParams] = useState<GltfpackParams>({});
-  const [presetCount, setPresetCount] = useState<number | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [turn, setTurn] = useState(0);
+  const [over, setOver] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const depth = useRef(0);
 
-  const selected: CultivarResult | undefined =
-    selectedId && selectedId !== "original"
-      ? allCultivars.find((c) => c.id === selectedId)
-      : undefined;
+  const open = (list: File[]) => {
+    const models = usableModels(list);
+    setProblem(
+      models.length > 0
+        ? null
+        : "열 수 있는 모델이 없습니다. .glb, .gltf, .obj 파일을 골라 주세요.",
+    );
+    if (models.length === 0) return;
+    setFiles(models);
+    setTurn((n) => n + 1);
+  };
 
   useEffect(() => {
-    fetchPresetCount()
-      .then(setPresetCount)
-      .catch(() => undefined);
+    const count = (event: DragEvent, delta: number) => {
+      if (!event.dataTransfer?.types.includes("Files")) return;
+      depth.current = Math.max(0, depth.current + delta);
+      setOver(depth.current > 0);
+    };
+    const enter = (event: DragEvent) => count(event, 1);
+    const leave = (event: DragEvent) => count(event, -1);
+    const allow = (event: DragEvent) => event.preventDefault();
+    const drop = (event: DragEvent) => {
+      event.preventDefault();
+      depth.current = 0;
+      setOver(false);
+      if (event.dataTransfer?.types.includes("Files")) {
+        void filesFromDrop(event.dataTransfer).then(open);
+      }
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("dragover", allow);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("dragover", allow);
+      window.removeEventListener("drop", drop);
+    };
   }, []);
 
-  useEffect(() => {
-    if (selected) {
-      setTuneParams({ ...selected.params });
-    }
-  }, [selectedId]);
-
-  const resetWorkspace = () => {
-    setWorkspaceId(null);
-    setRootOriginal(null);
-    setAllCultivars([]);
-    setBatches([]);
-    setSelectedId(null);
+  const openSample = async () => {
+    const blob = await (await fetch(SAMPLE.url)).blob();
+    open([new File([blob], "tree.glb")]);
   };
 
-  const handleCultivate = async () => {
-    if (!file) return;
-
-    setLoading(true);
-    setError(null);
-    resetWorkspace();
-
-    try {
-      const data = await cultivate(file);
-      setWorkspaceId(data.workspaceId);
-      setRootOriginal(data.rootOriginal);
-      setAllCultivars(data.batch.cultivars);
-      setBatches([data.batch]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRecultivate = async () => {
-    if (!workspaceId || !selected) return;
-
-    setLoading(true);
-    setError(null);
-
-    try {
-      const data = await recultivate(workspaceId, selected.id, selected.name);
-      replaceWithBatch(
-        data,
-        setWorkspaceId,
-        setRootOriginal,
-        setAllCultivars,
-        setBatches,
-      );
-      setSelectedId(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleFinetune = async (mode: "variants" | "exact") => {
-    if (!workspaceId || !selected) return;
-
-    setLoading(true);
-    setError(null);
-
-    try {
-      const data = await finetune(
-        workspaceId,
-        selected.id,
-        selected.name,
-        tuneParams,
-        mode,
-      );
-      appendResponse(
-        data,
-        setWorkspaceId,
-        setRootOriginal,
-        setAllCultivars,
-        setBatches,
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDownload = () => {
-    if (!selected) return;
-    const link = document.createElement("a");
-    link.href = selected.outputUrl;
-    link.download = `${selected.name.replace(/\s+/g, "_")}.glb`;
-    link.click();
-  };
+  const picker = (label: string, className: string) => (
+    <label className={className}>
+      <input
+        type="file"
+        accept=".glb,.gltf,.obj"
+        multiple
+        onChange={(event) => {
+          open([...(event.target.files ?? [])]);
+          event.target.value = "";
+        }}
+      />
+      {label}
+    </label>
+  );
 
   return (
     <div className="app">
-      <header className="header">
-        <h1>LowPoly Cultivar</h1>
-        <p>
-          왼쪽 목록에서 선택하거나 3D 뷰에서 스크롤로 모델을 넘기며 비교하세요.
-        </p>
+      <header className="top">
+        <button type="button" className="brand" onClick={() => setFiles([])}>
+          LowPoly Cultivar
+        </button>
+        {files.length > 0 && (
+          <>
+            <span className="top-file">
+              {files.length === 1 ? files[0].name : `모델 ${files.length}개`}
+            </span>
+            {picker("다른 모델 열기", "btn")}
+          </>
+        )}
       </header>
 
-      <section className="panel">
-        <div className="upload-row">
-          <label className="file-label">
-            <input
-              type="file"
-              accept=".glb,.gltf,.obj"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
-            {file ? file.name : "Choose .glb / .gltf / .obj"}
-          </label>
-
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!file || loading}
-            onClick={handleCultivate}
-          >
-            {loading
-              ? "Generating..."
-              : `Generate All${presetCount ? ` (${presetCount})` : ""}`}
-          </button>
-        </div>
-
-        <p className="preset-hint">
-          Classic · LOD · Compact · Balanced · Expert(Topology/SE/Border) 등{" "}
-          {presetCount ?? "…"}개 <strong>지오메트리</strong> 프리셋을 한 번에
-          생성합니다. WebP/KTX2 텍스처 최적화는 스프라이트로 선별한 뒤 별도 단계에서
-          적용하세요.
-        </p>
-
-        {error && <p className="status error">{error}</p>}
-        {loading && (
-          <p className="status">
-            gltfpack으로 모든 변형을 생성 중입니다. 모델 크기에 따라 수 분이
-            걸릴 수 있습니다.
-          </p>
-        )}
-
-        {rootOriginal && (
-          <div className="original-summary">
-            <div className="stat-chip">
-              <strong>Workspace</strong>
-              {allCultivars.length} cultivars · {batches.length} batches
-            </div>
-            <div className="stat-chip">
-              <strong>Original</strong>
-              {rootOriginal.name}
-            </div>
-            <div className="stat-chip">
-              <strong>Triangles</strong>
-              {formatNumber(rootOriginal.stats.triangles)}
-            </div>
-            <div className="stat-chip">
-              <strong>File Size</strong>
-              {formatBytes(rootOriginal.stats.fileSizeBytes)}
-            </div>
-          </div>
-        )}
-      </section>
-
-      <BatchFolderPanel />
-
-      <section className="grid-section">
-        <h2>Cultivar Comparison</h2>
-        <CultivarRowComparison
-          workspaceId={workspaceId}
-          rootOriginal={rootOriginal}
-          batches={batches}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-          cultivars={allCultivars}
-        />
-      </section>
-
-      {selected && workspaceId && (
-        <>
-          <section className="panel tune-panel">
-            <ParamEditor params={tuneParams} onChange={setTuneParams} />
-            <div className="tune-actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={loading}
-                onClick={() => handleFinetune("variants")}
-              >
-                Generate Fine-tuned Variants
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={loading}
-                onClick={() => handleFinetune("exact")}
-              >
-                Apply Exact Params
-              </button>
-            </div>
-          </section>
-
-          <div className="selection-bar">
-            <div className="info">
-              Selected: <strong>{selected.name}</strong> —{" "}
-              {formatNumber(selected.stats.triangles)} tris (
-              {selected.reductionPercent}% vs original)
+      {files.length === 0 && (
+        <main className="landing">
+          <section className="intro">
+            <h1>
+              무거운 3D 모델을
               <br />
-              <span className="selection-params">{selected.paramsCommand}</span>
-            </div>
-            <div className="selection-actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={loading}
-                onClick={handleRecultivate}
-              >
-                Re-cultivate All{presetCount ? ` (${presetCount})` : ""}
-              </button>
-              <button type="button" className="btn btn-primary" onClick={handleDownload}>
-                Download
+              가볍게 줄입니다
+            </h1>
+            <p>
+              모델을 놓으면 여러 방법으로 줄여 보고, 원본과 비슷한 것 중 가장 가벼운 결과를 골라
+              줍니다.
+            </p>
+            <div className="intro-actions">
+              {picker("모델 고르기", "btn btn-main")}
+              <button type="button" className="btn" onClick={openSample}>
+                예시 나무로 해 보기
               </button>
             </div>
-          </div>
-          <p className="chain-hint">
-            Re-cultivate 시 선택 품종을 입력으로 모든 프리셋을 다시 생성하며,
-            이전에 생성된 품종 목록은 새 결과로 교체됩니다.
-          </p>
-        </>
+            <p className="hint">파일이나 폴더를 이 화면에 끌어다 놓아도 됩니다.</p>
+          </section>
+          <Stage
+            before={SAMPLE.url}
+            after={SAMPLE_LIGHT.url}
+            beforeFaces={SAMPLE.faces}
+            afterFaces={SAMPLE_LIGHT.faces}
+            beforeBytes={SAMPLE.bytes}
+            afterBytes={SAMPLE_LIGHT.bytes}
+          />
+        </main>
       )}
+      {files.length === 1 && <TrialView key={turn} file={files[0]} />}
+      {files.length > 1 && <QueueView key={turn} files={files} />}
+
+      {problem && (
+        <p className="notice toast" role="alert">
+          {problem}
+        </p>
+      )}
+      {over && <div className="drop-veil">여기에 놓으세요</div>}
     </div>
   );
 }

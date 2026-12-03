@@ -42,6 +42,8 @@ export function startBatchJob(
       ok: 0,
       fallbackOriginal: 0,
       failed: 0,
+      runId: "",
+      items: [],
     },
     runId: null,
     outputUrl: null,
@@ -68,6 +70,8 @@ export function startBatchJob(
         ok: result.ok,
         fallbackOriginal: result.fallbackOriginal,
         failed: result.failed,
+        runId: result.meta.runId,
+        items: result.items,
       };
     } catch (error) {
       state.status = "error";

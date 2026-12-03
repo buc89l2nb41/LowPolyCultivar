@@ -12,7 +12,11 @@ import {
 } from "./cultivate.js";
 import { generateExactPreset, generateFineTunePresets } from "./finetune.js";
 import { getGltfpackPath } from "./gltfpack.js";
-import { ALL_PRESET_COUNT, TEXTURE_PRESET_COUNT } from "./presets.js";
+import {
+  ALL_PRESET_COUNT,
+  TEXTURE_PRESET_COUNT,
+  getTextureOptimizationPresets,
+} from "./presets.js";
 import { SPRITE_THRESHOLDS } from "./spriteStatus.js";
 import type { GltfpackParams } from "./types.js";
 import { OUTPUT_BASE_DIR } from "./batchPaths.js";
@@ -173,6 +177,36 @@ app.post("/api/finetune", async (req, res) => {
   }
 });
 
+/** 고른 결과의 텍스처만 여러 크기로 줄인 후보를 만듭니다 (면 수는 그대로). */
+app.post("/api/texture", async (req, res) => {
+  try {
+    const { workspaceId, cultivarId, cultivarName } = req.body as {
+      workspaceId?: string;
+      cultivarId?: string;
+      cultivarName?: string;
+    };
+    if (!workspaceId || !cultivarId || !cultivarName) {
+      res.status(400).json({
+        error: "workspaceId, cultivarId, cultivarName are required",
+      });
+      return;
+    }
+    res.json(
+      await recultivateWithPresets(
+        DATA_DIR,
+        workspaceId,
+        cultivarId,
+        cultivarName,
+        getTextureOptimizationPresets(),
+        "texture",
+      ),
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    res.status(500).json({ error: message });
+  }
+});
+
 app.post("/api/batch/start", async (req, res) => {
   try {
     const { inputDir } = req.body as { inputDir?: string };
@@ -230,6 +264,11 @@ app.use("/files", express.static(DATA_DIR));
 app.use("/output", express.static(OUTPUT_BASE_DIR));
 
 app.delete("/api/workspaces/:workspaceId", async (req, res) => {
+  // 폴더를 통째로 지우므로 작업 폴더 이름 형식만 받습니다
+  if (!/^ws-[0-9a-f-]{36}$/.test(req.params.workspaceId)) {
+    res.status(400).json({ error: "Invalid workspace id" });
+    return;
+  }
   try {
     const workspaceDir = path.join(DATA_DIR, req.params.workspaceId);
     await rm(workspaceDir, { recursive: true, force: true });

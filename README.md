@@ -6,21 +6,21 @@
 
 에셋 흐름: [PromptAssetForge](https://github.com/buc89l2nb41/PromptAssetForge)(텍스트 → 이미지 → Trellis GLB) → **LowPoly Cultivar**(면 수·텍스처 줄이기) → [GrowRoll](https://github.com/buc89l2nb41/GrowRoll)(게임에 사용)
 
-### 실측 예시 (2026-11-25, `npm run batch` 1회)
+### 실측 예시 (2026-12-03, 여러 모델 자동 처리 1회)
 
 GrowRoll용 생성 에셋 `tree.glb` 한 개를 자동 처리한 결과입니다. 유사도 점수는 4각도(0°·90°·180°·270°) 스프라이트의 픽셀 차이(MAE, 0~1)로, **낮을수록 원본과 비슷합니다** (0.028 미만 "유사", 0.055 미만 "주의").
 
 | 항목 | 원본 | 자동 선택 결과 |
 |------|------|----------------|
 | 면(삼각형) 수 | 17,559 | 5,715 (약 33%) |
-| 파일 크기 | 2,593,948 B | 92,948 B (약 3.6%) |
-| 지오메트리 유사도 (원본 대비) | — | 0.0457 ("주의" 구간) |
-| 텍스처 단계 유사도 (지오메트리 결과 대비, 128px) | — | 0.0347 |
+| 파일 크기 | 2,593,948 B | 102,320 B (약 3.9%) |
+| 면만 줄였을 때 유사도 (원본 대비) | — | 0.0457 ("주의" 구간) |
+| 최종 파일 유사도 (원본 대비, 텍스처 256px) | — | 0.0505 ("주의" 구간) |
 
 - 1차: 59개 프리셋 중 `si 0.33 · sa · se 0.1 · cc` 선택 (5,794면, 0.0451)
 - 2차(Re-cultivate): `si 0.6 · se 0.02 · vp 12` 선택 (5,715면, 0.0457)
-- 3차(텍스처): 허용 범위 후보 중 가장 작은 `tex-128` 선택
-- 처리 시간: 48초 (1파일)
+- 3차(텍스처): 허용 범위 후보 중 가장 작은 `tex-256` 선택 (128px는 92,948 B지만 0.0608로 기준을 넘어 탈락)
+- 처리 시간: 43초 (이 파일)
 
 **한계:** 유사도는 정해진 4각도 정지 화면의 픽셀 차이만 보므로, 위·아래에서 보이는 깨짐이나 애니메이션 중 문제는 잡지 못합니다. "주의" 구간 결과는 3D 비교 화면에서 사람이 한 번 확인하는 것을 전제로 합니다.
 
@@ -198,8 +198,8 @@ export GLTFPACK_PATH="/경로/gltfpack"
 
 #### 5. Playwright Chromium 설치 (여러 모델 자동 처리를 쓸 때만)
 
-웹 UI에서 **「여러 모델 자동 처리」** 또는 터미널의 `npm run batch` 를 쓸 때만 필요합니다.  
-**GLB 하나씩** 업로드·3D 비교·스프라이트 분석만 한다면 **이 단계는 건너뛰어도 됩니다.**
+웹 화면에서 **모델을 두 개 이상 한꺼번에 놓거나** 터미널의 `npm run batch` 를 쓸 때만 필요합니다.  
+**모델 하나씩** 줄이기만 한다면 **이 단계는 건너뛰어도 됩니다.**
 
 ```bash
 npx playwright install chromium
@@ -243,7 +243,12 @@ npm run dev
 | API 서버 | http://localhost:3001 |
 
 브라우저에서 **http://localhost:5173** 을 엽니다.  
-GLB를 업로드하고 Generate All, 3D 비교, 스프라이트 분석 등을 사용할 수 있습니다.
+
+1. 모델 파일(`.glb`, `.gltf`, `.obj`)을 화면에 끌어다 놓거나 **모델 고르기**를 누릅니다. 파일이 없으면 **예시 나무로 해 보기**를 누르면 됩니다.
+2. 추천 결과가 나올 때까지 기다립니다. 면 줄이기, 원본과 비교, 텍스처 줄이기는 자동으로 진행됩니다.
+3. 가운데 경계선을 밀어 원본과 비교하고 **결과 저장**을 누릅니다. 아래 줄에서 다른 결과를 골라도 됩니다.
+
+`.glb`를 두 개 이상 놓으면 차례로 줄여서 `output/`에 저장합니다.
 
 종료: 터미널에서 `Ctrl+C`
 
@@ -301,21 +306,22 @@ gltfpack 경로 우선순위: `GLTFPACK_PATH` → `tools/gltfpack/` → (Windows
 
 ## Features
 
-- **단일 모델 워크플로** — GLB 업로드 → 지오메트리 프리셋 일괄 생성 → 3D 그리드 비교 → Re-cultivate / Fine-tune
-- **스프라이트 유사도** — 뷰어와 동일한 Three.js 캡처(0°·90°·180°·270°)로 픽셀 차이 계산, 품종별 유사·주의·차이 판정
-- **여러 모델 자동 처리** — 폴더 업로드 후 지오메트리 2-pass + 텍스처 최적화, 결과를 `output/<timestamp>/`에 저장
-- **원본 vs 결과 비교** — 자동 처리 완료 후 브라우저에서 나란히 3D 확인
+- **모델 하나 줄이기** — 모델을 놓으면 추천 결과까지 자동으로 진행하고, 필요하면 텍스처 크기와 세부 값을 직접 조정
+- **3D 비교** — 경계선을 밀어 비교, 나란히 보기, 면 보기(와이어프레임)
+- **스프라이트 유사도** — Three.js 캡처(0°·90°·180°·270°)로 픽셀 차이 계산, 결과마다 비슷함·조금 다름·많이 다름 판정
+- **여러 모델 자동 처리** — 파일 여러 개나 폴더를 놓으면 지오메트리 2-pass + 텍스처 최적화, 결과를 `output/<timestamp>/`에 저장
 
 ## Tech Stack
 
-- **Frontend:** React, Vite, Three.js, React Three Fiber
+- **Frontend:** React, Vite, Three.js
 - **Backend:** Node.js, Express
 
 ## Project structure
 
 ```
 server/          Express API, gltfpack runner, batch pipeline, sprite compare
-src/             React UI, 3D viewers, sprite compare (browser)
+src/             React UI, 3D 비교 화면, 유사도 계산 (browser)
+public/samples/  첫 화면에 나오는 예시 나무 (원본, 줄인 결과)
 scripts/         setup.mjs, build helpers
 tools/           gltfpack 바이너리 (setup 또는 수동 설치, gitignored)
 output/          자동 처리 결과 (gitignored)
@@ -326,7 +332,7 @@ data/            업로드 워크스페이스 (gitignored)
 
 1. Geometry presets → sprite compare → lowest triangles among similar/caution
 2. Re-cultivate from selection → sprite compare again
-3. Texture presets → smallest file among sprite-acceptable candidates
+3. Texture presets → smallest file still acceptable against the original
 
 ## License
 

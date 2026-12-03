@@ -268,7 +268,15 @@ async function finalizeWithTexturePass(
 
   );
 
-  const texture = await runTexturePassPickSmallest(geometryPath, textureDir);
+  const texture = await runTexturePassPickSmallest(
+
+    rootPath(dataDir, workspaceId),
+
+    geometryPath,
+
+    textureDir,
+
+  );
 
   await copyFile(texture.outputPath, outputPath);
 
@@ -666,6 +674,12 @@ export interface BatchFolderProgress {
 
   failed: number;
 
+  runId: string;
+
+  /** 지금까지 끝난 파일 */
+
+  items: BatchManifestEntry[];
+
 }
 
 
@@ -765,6 +779,10 @@ export async function runBatchFolder(
       fallbackOriginal,
 
       failed,
+
+      runId,
+
+      items: [...items],
 
     });
 

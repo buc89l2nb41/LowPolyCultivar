@@ -1,151 +1,93 @@
-import type {
-  CultivateResponse,
-  GltfpackParams,
-} from "./types";
+import type { CultivateResponse, GltfpackParams } from "./types";
 
-export async function fetchPresetCount(): Promise<number> {
-  const res = await fetch("/api/health");
-  if (!res.ok) throw new Error("Failed to load preset count");
-  const data = await res.json();
-  return data.presetCount as number;
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, init);
+  } catch {
+    throw new Error("서버에 연결할 수 없습니다. npm run dev가 켜져 있는지 확인해 주세요.");
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data) {
+    throw new Error(data?.error ?? "서버가 응답하지 않습니다. npm run dev가 켜져 있는지 확인해 주세요.");
+  }
+  return data as T;
 }
 
-export async function cultivate(file: File): Promise<CultivateResponse> {
+function post<T>(url: string, body: unknown): Promise<T> {
+  return request<T>(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+interface Source {
+  workspaceId: string;
+  cultivarId: string;
+  cultivarName: string;
+}
+
+export function cultivate(file: File): Promise<CultivateResponse> {
   const form = new FormData();
   form.append("file", file);
-
-  const res = await fetch("/api/cultivate", {
-    method: "POST",
-    body: form,
-  });
-
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.error ?? "Cultivation failed");
-  }
-
-  return data;
+  return request("/api/cultivate", { method: "POST", body: form });
 }
 
-export async function recultivate(
-  workspaceId: string,
-  cultivarId: string,
-  cultivarName: string,
-): Promise<CultivateResponse> {
-  const res = await fetch("/api/recultivate", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      workspaceId,
-      cultivarId,
-      cultivarName,
-    }),
-  });
+export const recultivate = (source: Source) =>
+  post<CultivateResponse>("/api/recultivate", source);
 
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.error ?? "Re-cultivation failed");
-  }
+export const shrinkTextures = (source: Source) =>
+  post<CultivateResponse>("/api/texture", source);
 
-  return data;
-}
-
-export async function finetune(
-  workspaceId: string,
-  cultivarId: string,
-  cultivarName: string,
+export const finetune = (
+  source: Source,
   baseParams: GltfpackParams,
-  mode: "variants" | "exact" = "variants",
-): Promise<CultivateResponse> {
-  const res = await fetch("/api/finetune", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      workspaceId,
-      cultivarId,
-      cultivarName,
-      baseParams,
-      mode,
-    }),
-  });
+  mode: "variants" | "exact",
+) => post<CultivateResponse>("/api/finetune", { ...source, baseParams, mode });
 
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.error ?? "Fine-tune failed");
-  }
-
-  return data;
+export function deleteWorkspace(workspaceId: string): void {
+  void fetch(`/api/workspaces/${workspaceId}`, {
+    method: "DELETE",
+    keepalive: true,
+  }).catch(() => undefined);
 }
 
-export interface BatchFolderProgress {
-  current: number;
-  total: number;
-  currentFile: string | null;
-  ok: number;
-  fallbackOriginal: number;
-  failed: number;
-}
-
-export interface BatchFolderResultSummary {
-  processed: number;
-  ok: number;
-  fallbackOriginal: number;
-  failed: number;
-}
-
-export interface BatchManifestItem {
+export interface BatchItem {
   output: string | null;
   originalFile: string;
   status: "ok" | "fallback_original" | "failed";
   originalTriangles: number;
   finalTriangles: number | null;
   finalFileSizeBytes: number | null;
-  pass3?: {
+  pass3: {
     selectedPresetId: string | null;
-    fileSizeBytes: number | null;
+    candidates: { presetId: string; maxDiff: number | null }[];
   };
   error?: string;
 }
 
-export interface BatchJobState {
-  jobId: string;
+export interface BatchJob {
   status: "running" | "done" | "error";
-  startedAt: string;
-  progress: BatchFolderProgress;
-  runId: string | null;
-  outputUrl: string | null;
-  result: (BatchFolderResultSummary & { meta: { runId: string }; items: BatchManifestItem[] }) | null;
+  progress: {
+    current: number;
+    total: number;
+    currentFile: string | null;
+    runId: string;
+    items: BatchItem[];
+  };
   error: string | null;
 }
 
-export async function startBatchFromPath(inputDir: string): Promise<string> {
-  const res = await fetch("/api/batch/start", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ inputDir }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error ?? "Batch start failed");
-  return data.jobId as string;
-}
-
-export async function startBatchFromUpload(files: File[]): Promise<string> {
+export async function startBatch(files: File[]): Promise<string> {
   const form = new FormData();
-  for (const file of files) {
-    form.append("files", file, file.name);
-  }
-  const res = await fetch("/api/batch/upload", {
+  for (const file of files) form.append("files", file, file.name);
+  const data = await request<{ jobId: string }>("/api/batch/upload", {
     method: "POST",
     body: form,
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error ?? "Batch upload failed");
-  return data.jobId as string;
+  return data.jobId;
 }
 
-export async function fetchBatchJob(jobId: string): Promise<BatchJobState> {
-  const res = await fetch(`/api/batch/jobs/${jobId}`);
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error ?? "Failed to load batch job");
-  return data as BatchJobState;
-}
+export const fetchBatch = (jobId: string) =>
+  request<BatchJob>(`/api/batch/jobs/${jobId}`);

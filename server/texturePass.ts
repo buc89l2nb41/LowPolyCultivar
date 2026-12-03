@@ -26,7 +26,9 @@ interface ScoredCandidate extends TextureCandidate {
   outputPath: string;
 }
 
+/** 기준은 항상 처음 올린 원본입니다. 면을 줄인 모델과 비교하면 차이가 두 번 쌓입니다. */
 export async function runTexturePassPickSmallest(
+  originalPath: string,
   sourcePath: string,
   workDir: string,
 ): Promise<TexturePassResult> {
@@ -35,11 +37,15 @@ export async function runTexturePassPickSmallest(
   const scored: ScoredCandidate[] = [];
 
   const sourceStat = await stat(sourcePath);
+  const sourceDiff =
+    sourcePath === originalPath
+      ? { maxDiff: 0, meanDiff: 0 }
+      : await compareSpritePair(originalPath, sourcePath);
   scored.push({
     presetId: "source",
     fileSizeBytes: sourceStat.size,
-    maxDiff: 0,
-    meanDiff: 0,
+    maxDiff: sourceDiff.maxDiff,
+    meanDiff: sourceDiff.meanDiff,
     outputPath: sourcePath,
   });
 
@@ -56,7 +62,7 @@ export async function runTexturePassPickSmallest(
     );
 
     const fileStat = await stat(outputPath);
-    const sprite = await compareSpritePair(sourcePath, outputPath);
+    const sprite = await compareSpritePair(originalPath, outputPath);
     scored.push({
       presetId: preset.id,
       fileSizeBytes: fileStat.size,
@@ -68,8 +74,11 @@ export async function runTexturePassPickSmallest(
     await unlink(reportPath).catch(() => undefined);
   }
 
-  const acceptable = scored.filter((item) =>
-    isAutoSelectVerdict(getAbsoluteSpriteVerdict(item.maxDiff ?? 1)),
+  // 면을 줄일 때 이미 기준을 넘었다면, 거기서 거의 더 나빠지지 않는 것까지 받습니다.
+  const acceptable = scored.filter(
+    (item) =>
+      isAutoSelectVerdict(getAbsoluteSpriteVerdict(item.maxDiff ?? 1)) ||
+      (item.maxDiff ?? 1) <= sourceDiff.maxDiff + 0.005,
   );
   const pool =
     acceptable.length > 0
