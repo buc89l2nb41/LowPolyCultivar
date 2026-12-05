@@ -185,9 +185,42 @@
         return ctx.getImageData(0, 0, CELL_SIZE, CELL_SIZE);
       }
 
+      /** 실제로 읽힌 텍스처들. 텍스처가 빠진 채 비교하면 색이 깨져도 점수가 낮게 나옵니다. */
+      function loadedMaps(root) {
+        const maps = new Set();
+        root.traverse((child) => {
+          if (!(child instanceof THREE.Mesh)) return;
+          for (const m of [child.material].flat()) {
+            if (m?.map?.image) maps.add(m.map);
+          }
+        });
+        return [...maps];
+      }
+
+      function textureSide(map) {
+        const img = map.image;
+        return Math.max(img.width ?? 0, img.height ?? 0, img.mipmaps?.[0]?.width ?? 0);
+      }
+
+      function foregroundShare(image) {
+        let fg = 0;
+        for (let i = 0; i < image.data.length; i += 4) {
+          if (!isBackgroundPixel(image.data[i], image.data[i + 1], image.data[i + 2])) fg += 1;
+        }
+        return fg / (image.width * image.height);
+      }
+
       async function captureViews(url, referenceFrames) {
         const gltfLoader = await getLoader();
         const gltf = await gltfLoader.loadAsync(url);
+        const declared = gltf.parser.json.textures?.length ?? 0;
+        const maps = loadedMaps(gltf.scene);
+        if (declared > 0 && maps.length === 0) {
+          throw new Error(
+            "RENDER_BROKEN: 텍스처를 하나도 읽지 못해 색을 비교할 수 없습니다.",
+          );
+        }
+        const maxTexture = maps.reduce((n, map) => Math.max(n, textureSide(map)), 0);
         const model = normalizeModelRoot(gltf.scene);
         const scene = new THREE.Scene();
         scene.add(model);
@@ -198,6 +231,7 @@
         const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 1000);
         const images = [];
         const frames = [];
+        let textureSignal = null;
 
         try {
           for (let index = 0; index < CAPTURE_ANGLES.length; index++) {
@@ -212,12 +246,57 @@
             gl.render(scene, camera);
             images.push(await readRenderImageData(gl));
           }
+          if (!referenceFrames) {
+            // 기준 화면이 제대로 그려졌는지 확인합니다. 잘못 그려진 기준과 비교하면 모든 결과가 통과합니다.
+            const share = foregroundShare(images[0]);
+            if (share < 0.02 || share > 0.97) {
+              throw new Error(
+                `RENDER_BROKEN: 원본이 비교 화면에 제대로 그려지지 않았습니다 (모델이 차지한 비율 ${(share * 100).toFixed(1)}%).`,
+              );
+            }
+            if (maps.length > 0) {
+              // 텍스처를 뺀 모습과 거의 같다면 텍스처가 화면에 나타나지 않은 것입니다.
+              const saved = [];
+              model.traverse((child) => {
+                if (!(child instanceof THREE.Mesh)) return;
+                for (const m of [child.material].flat()) {
+                  if (m?.map) {
+                    saved.push([m, m.map]);
+                    m.map = null;
+                    m.needsUpdate = true;
+                  }
+                }
+              });
+              model.rotation.set(0, 0, 0);
+              applyCameraFrame(camera, frames[0]);
+              gl.render(scene, camera);
+              const plain = await readRenderImageData(gl);
+              for (const [m, map] of saved) {
+                m.map = map;
+                m.needsUpdate = true;
+              }
+              textureSignal = meanAbsDiff(images[0], plain);
+            }
+          }
         } finally {
           scene.remove(model);
           disposeObject3D(model);
         }
 
-        return { images, frames };
+        return { images, frames, maxTexture, textureSignal };
+      }
+
+      /** 0.004보다 작으면 텍스처가 사실상 안 보이는 것입니다. */
+      const MIN_TEXTURE_SIGNAL = 0.004;
+
+      async function captureReference(url) {
+        const ref = await captureViews(url);
+        if (ref.textureSignal != null && ref.textureSignal < MIN_TEXTURE_SIGNAL) {
+          throw new Error(
+            `RENDER_BROKEN: 원본 텍스처가 비교 화면에 나타나지 않습니다 (텍스처 유무 차이 ${ref.textureSignal.toFixed(4)}).`,
+          );
+        }
+        return ref;
       }
 
       function isBackgroundPixel(r, g, b) {
@@ -318,18 +397,48 @@
       }
 
       async function comparePair(rootUrl, candidateUrl) {
-        const ref = await captureViews(rootUrl);
+        const ref = await captureReference(rootUrl);
         const cmp = await captureViews(candidateUrl, ref.frames);
         const perAngle = ref.images.map((refImage, index) =>
           meanAbsDiff(refImage, cmp.images[index]),
         );
         const maxDiff = Math.max(...perAngle);
         const meanDiff = perAngle.reduce((a, b) => a + b, 0) / perAngle.length;
-        return { perAngle, maxDiff, meanDiff };
+        return { perAngle, maxDiff, meanDiff, maxTexture: cmp.maxTexture };
+      }
+
+      /** 원본(위)과 결과(아래)를 네 방향에서 나란히 그린 그림. */
+      async function compareSheet(rootUrl, candidateUrl, labels) {
+        const ref = await captureReference(rootUrl);
+        const cmp = await captureViews(candidateUrl, ref.frames);
+        const cell = 220;
+        const head = 34;
+        const canvas = document.createElement("canvas");
+        canvas.width = cell * CAPTURE_ANGLES.length;
+        canvas.height = (cell + head) * 2;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "rgb(26,34,48)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        [ref, cmp].forEach((shot, row) => {
+          const top = row * (cell + head);
+          ctx.fillStyle = row === 0 ? "#dfe7da" : "#ff8fb6";
+          ctx.font = "600 17px 'Malgun Gothic', sans-serif";
+          ctx.fillText(labels[row], 12, top + 23);
+          shot.images.forEach((image, index) => {
+            const crop = findForegroundCrop(
+              ref.images[index].data,
+              ref.images[index].width,
+              ref.images[index].height,
+            );
+            const part = cropToBuffer(image, crop, cell);
+            ctx.putImageData(part, index * cell, top + head);
+          });
+        });
+        return canvas.toDataURL("image/png");
       }
 
       async function compareBatch(rootUrl, items) {
-        const ref = await captureViews(rootUrl);
+        const ref = await captureReference(rootUrl);
         const results = [];
         for (const item of items) {
           const cmp = await captureViews(item.url, ref.frames);
@@ -356,6 +465,7 @@
 
       window.__spriteComparePair = comparePair;
       window.__spriteCompareBatch = compareBatch;
+      window.__spriteCompareSheet = compareSheet;
       window.__spriteReady = true;
     </script>
   </body>

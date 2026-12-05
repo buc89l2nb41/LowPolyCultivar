@@ -7,6 +7,12 @@ export const SPRITE_THRESHOLDS = {
   caution: 0.055,
 } as const;
 
+/**
+ * 자동으로 고를 때 넘으면 안 되는 차이 (가장 나쁜 각도 기준).
+ * "주의" 구간 끝(0.055) 가까이에서는 텍스처 경계 자국이 눈에 보여서 더 엄격하게 둡니다.
+ */
+export const AUTO_SELECT_MAX_DIFF = 0.03;
+
 export type SpriteVerdict = "similar" | "caution" | "different";
 
 export function getAbsoluteSpriteVerdict(maxDiff: number): SpriteVerdict {
@@ -51,7 +57,10 @@ export function isAutoSelectVerdict(verdict: SpriteVerdict): boolean {
   return verdict === "similar" || verdict === "caution";
 }
 
-/** 유사·주의 판정 cultivar 중 트라이앵글 최소. 없으면 null */
+/**
+ * 유사·주의 판정 cultivar 중 트라이앵글 최소. 없으면 null.
+ * 자동으로 고를 때는 가장 나쁜 각도의 차이도 AUTO_SELECT_MAX_DIFF 미만이어야 합니다.
+ */
 export function selectSimilarLowestTriangles(
   cultivars: CultivarResult[],
   spriteEntries: SpriteEntryResult[],
@@ -70,6 +79,7 @@ export function selectSimilarLowestTriangles(
         sprite: SpriteEntryResult;
       } =>
         item.sprite != null &&
+        item.sprite.maxDiff < AUTO_SELECT_MAX_DIFF &&
         isAutoSelectVerdict(getSpriteVerdict(item.sprite, spriteEntries)),
     )
     .sort((left, right) => {

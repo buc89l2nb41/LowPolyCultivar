@@ -10,7 +10,11 @@ import {
 
 } from "./cultivate.js";
 
-import { closeSpriteBrowser, runSpriteCompare } from "./spriteCompare.js";
+import {
+  closeSpriteBrowser,
+  runSpriteCompare,
+  writeCompareSheet,
+} from "./spriteCompare.js";
 
 import { selectSimilarLowestTriangles, SPRITE_THRESHOLDS } from "./spriteStatus.js";
 
@@ -242,16 +246,62 @@ function rootPath(dataDir: string, workspaceId: string): string {
 
 
 
-async function finalizeWithTexturePass(
+export interface PipelineOptions {
+  /** 이보다 작게 텍스처를 줄인 후보는 고르지 않습니다 (원본이 더 작으면 원본 크기까지). 0이면 제한 없음 */
+  minTextureSize?: number;
+}
 
-  geometryPath: string,
+export const DEFAULT_MIN_TEXTURE_SIZE = 256;
 
-  workspaceId: string,
+/** 고른 텍스처 후보를 원본과 비교한 값 */
+export function finalMaxDiff(entry: BatchManifestEntry): number | null {
+  const picked = entry.pass3.candidates.find(
+    (c) => c.presetId === entry.pass3.selectedPresetId,
+  );
+  return picked?.maxDiff ?? null;
+}
 
+export function compareImageName(output: string): string {
+  return output.replace(/\.glb$/i, "") + ".compare.png";
+}
+
+/**
+ * 파일 하나를 끝까지 줄이고, 원본과 결과를 나란히 그린 <이름>.compare.png를 함께 남깁니다.
+ */
+export async function runSingleFilePipeline(
   dataDir: string,
+  inputPath: string,
+  runDir: string,
+  runId: string,
+  options: PipelineOptions = {},
+): Promise<BatchManifestEntry> {
+  const entry = await runPipelineCore(dataDir, inputPath, runDir, runId, options);
+  if (!entry.output || entry.status === "failed") return entry;
+  const diff = finalMaxDiff(entry);
+  const labels: [string, string] = [
+    `원본  ${entry.originalTriangles.toLocaleString("en-US")}면`,
+    `결과  ${(entry.finalTriangles ?? 0).toLocaleString("en-US")}면` +
+      (diff != null ? `  ·  원본과 차이 ${(diff * 100).toFixed(1)}%` : ""),
+  ];
+  try {
+    await writeCompareSheet(
+      inputPath,
+      path.join(runDir, entry.output),
+      labels,
+      path.join(runDir, compareImageName(entry.output)),
+    );
+  } catch {
+    // 비교 그림을 못 만들어도 결과 파일은 그대로 둡니다
+  }
+  return entry;
+}
 
+async function finalizeWithTexturePass(
+  geometryPath: string,
+  workspaceId: string,
+  dataDir: string,
   outputPath: string,
-
+  options: PipelineOptions,
 ): Promise<{
 
   pass3: BatchTexturePassSummary;
@@ -276,6 +326,7 @@ async function finalizeWithTexturePass(
 
     textureDir,
 
+    { minTextureSize: options.minTextureSize ?? DEFAULT_MIN_TEXTURE_SIZE },
   );
 
   await copyFile(texture.outputPath, outputPath);
@@ -300,16 +351,12 @@ async function finalizeWithTexturePass(
 
 
 
-export async function runSingleFilePipeline(
-
+async function runPipelineCore(
   dataDir: string,
-
   inputPath: string,
-
   runDir: string,
-
   runId: string,
-
+  options: PipelineOptions,
 ): Promise<BatchManifestEntry> {
 
   const started = Date.now();
@@ -367,6 +414,7 @@ export async function runSingleFilePipeline(
         dataDir,
 
         outputPath,
+        options,
 
       );
 
@@ -463,6 +511,7 @@ export async function runSingleFilePipeline(
         dataDir,
 
         outputPath,
+        options,
 
       );
 
@@ -519,6 +568,7 @@ export async function runSingleFilePipeline(
       dataDir,
 
       outputPath,
+        options,
 
     );
 

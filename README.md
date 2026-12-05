@@ -6,23 +6,24 @@
 
 에셋 흐름: [PromptAssetForge](https://github.com/buc89l2nb41/PromptAssetForge)(텍스트 → 이미지 → Trellis GLB) → **LowPoly Cultivar**(면 수·텍스처 줄이기) → [GrowRoll](https://github.com/buc89l2nb41/GrowRoll)(게임에 사용)
 
-### 실측 예시 (2026-12-03, 여러 모델 자동 처리 1회)
+### 실측 예시 (2026-12-05, MCP `cultivate_folder` 1회)
 
-GrowRoll용 생성 에셋 `tree.glb` 한 개를 자동 처리한 결과입니다. 유사도 점수는 4각도(0°·90°·180°·270°) 스프라이트의 픽셀 차이(MAE, 0~1)로, **낮을수록 원본과 비슷합니다** (0.028 미만 "유사", 0.055 미만 "주의").
+GrowRoll용 생성 에셋 `tree.glb` 한 개를 자동 처리한 결과입니다. 유사도 점수는 4각도(0°·90°·180°·270°) 스프라이트의 픽셀 차이(MAE, 0~1)로, **낮을수록 원본과 비슷합니다** (0.028 미만 "유사", 0.055 미만 "주의"). 자동 선택은 최종 파일이 **0.03 미만**인 것만 고릅니다.
 
 | 항목 | 원본 | 자동 선택 결과 |
 |------|------|----------------|
-| 면(삼각형) 수 | 17,559 | 5,715 (약 33%) |
-| 파일 크기 | 2,593,948 B | 102,320 B (약 3.9%) |
-| 면만 줄였을 때 유사도 (원본 대비) | — | 0.0457 ("주의" 구간) |
-| 최종 파일 유사도 (원본 대비, 텍스처 256px) | — | 0.0505 ("주의" 구간) |
+| 면(삼각형) 수 | 17,559 | 7,929 (약 45%) |
+| 파일 크기 | 2,593,948 B | 157,840 B (약 6.1%) |
+| 면만 줄였을 때 유사도 (원본 대비) | — | 0.0275 |
+| 최종 파일 유사도 (원본 대비, 텍스처 절반 크기 512px) | — | 0.0294 |
 
-- 1차: 59개 프리셋 중 `si 0.33 · sa · se 0.1 · cc` 선택 (5,794면, 0.0451)
-- 2차(Re-cultivate): `si 0.6 · se 0.02 · vp 12` 선택 (5,715면, 0.0457)
-- 3차(텍스처): 허용 범위 후보 중 가장 작은 `tex-256` 선택 (128px는 92,948 B지만 0.0608로 기준을 넘어 탈락)
-- 처리 시간: 43초 (이 파일)
+- 1차: 59개 프리셋 중 `si 0.47 · sa · se 0.1 · cc` 선택 (8,212면, 0.0262)
+- 2차(Re-cultivate): `si 0.75 · se 0.015 · vp 13` 선택 (7,929면, 0.0275)
+- 3차(텍스처): 0.03 미만 후보 중 가장 작은 `tex-ts-half` 선택 (256px는 125,044 B지만 0.0348로 탈락)
+- 처리 시간: 44초
+- 원본과 결과를 네 방향에서 나란히 그린 비교 그림(`tree.compare.png`)이 결과와 함께 저장됩니다
 
-**한계:** 유사도는 정해진 4각도 정지 화면의 픽셀 차이만 보므로, 위·아래에서 보이는 깨짐이나 애니메이션 중 문제는 잡지 못합니다. "주의" 구간 결과는 3D 비교 화면에서 사람이 한 번 확인하는 것을 전제로 합니다.
+**한계:** 유사도는 정해진 4각도 정지 화면의 픽셀 차이만 보므로, 위·아래에서 보이는 깨짐이나 애니메이션 중 문제는 잡지 못합니다. 그래서 결과 폴더의 비교 그림이나 3D 비교 화면에서 사람이 한 번 확인하는 것을 전제로 합니다.
 
 ---
 
@@ -284,8 +285,11 @@ npm run mcp
 
 | 도구 | 하는 일 |
 |------|---------|
-| `cultivate_glb` | GLB 하나를 위 파이프라인으로 줄이고, 줄인 `.glb`와 `report.json`(면 수, 용량, 고른 프리셋, 유사도)을 남깁니다 |
+| `cultivate_glb` | GLB 하나를 위 파이프라인으로 줄이고, 줄인 `.glb`, 원본과 결과를 네 방향에서 나란히 그린 `<이름>.compare.png`, `report.json`(면 수, 용량, 고른 프리셋, 최종 파일의 원본 대비 차이 `finalMaxDiff`)을 남깁니다 |
 | `cultivate_folder` | 폴더 안 `.glb`를 하나씩 같은 방식으로 줄입니다. 취소하면 지금 파일을 마친 뒤 멈춥니다 |
+
+- 두 도구 모두 `minTextureSize`(기본 256)를 받습니다. 텍스처를 이보다 작게 줄인 결과는 고르지 않습니다. 원본 텍스처가 더 작으면 원본 크기를 지키고, 0이면 제한하지 않습니다.
+- 비교 화면이 제대로 그려지지 않으면(텍스처를 못 읽음, 원본이 화면에 안 그려짐) 브라우저를 새로 띄워 한 번 더 해 보고, 그래도 안 되면 결과를 고르지 않고 그 파일을 실패로 남깁니다.
 
 결과는 `output/mcp/<작업 번호>/`에 저장됩니다 (`HUB_OUTPUT_DIR`가 있으면 그 폴더). 웹 화면(3D 비교)은 지금처럼 `npm run dev`로 따로 엽니다.
 
@@ -330,9 +334,10 @@ data/            업로드 워크스페이스 (gitignored)
 
 ## Pipeline (여러 모델 자동 처리, 파일당)
 
-1. Geometry presets → sprite compare → lowest triangles among similar/caution
+1. Geometry presets → sprite compare → lowest triangles with maxDiff < 0.03
 2. Re-cultivate from selection → sprite compare again
-3. Texture presets → smallest file still acceptable against the original
+3. Texture presets → smallest file with maxDiff < 0.03 against the original (not below 256px unless the original is smaller)
+4. Write `<name>.compare.png` (original on top, result below, 4 angles)
 
 ## License
 

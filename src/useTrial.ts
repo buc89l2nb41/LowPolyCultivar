@@ -6,7 +6,7 @@ import {
   type Reference,
   type Score,
 } from "./lib/scorer";
-import { absoluteVerdict, verdictIn, type Verdict } from "./lib/verdict";
+import { absoluteVerdict, AUTO_PICK_MAX, verdictIn, type Verdict } from "./lib/verdict";
 import type { CultivarResult, GltfpackParams, RootOriginal } from "./types";
 import { messageOf } from "./utils";
 
@@ -42,7 +42,7 @@ export interface Work {
 function pickLightest(trials: Trial[]): Trial | null {
   return (
     trials
-      .filter((t) => t.verdict && t.verdict !== "different")
+      .filter((t) => t.verdict && t.verdict !== "different" && t.score!.maxDiff < AUTO_PICK_MAX)
       .sort(
         (a, b) =>
           a.cultivar.stats.triangles - b.cultivar.stats.triangles ||
@@ -260,13 +260,12 @@ export function useTrial(file: File) {
             });
           }
           options.sort((a, b) => b.bytes - a.bytes);
-          // server/texturePass.ts와 같은 규칙입니다.
+          // server/texturePass.ts와 같은 규칙입니다 (자동으로는 256px 밑으로 줄이지 않음).
           const best = options
-            .filter(
-              (o) =>
-                absoluteVerdict(o.maxDiff) !== "different" || o.maxDiff <= meshDiff + 0.005,
-            )
-            .at(-1)!;
+            .filter((o) => o.label !== "128px")
+            // 직접 고른 결과가 이미 기준을 넘었다면, 그보다 나빠지지 않는 텍스처까지만 줄입니다.
+            .filter((o) => o.maxDiff < Math.max(AUTO_PICK_MAX, meshDiff + 1e-4))
+            .at(-1) ?? options[0];
           result = {
             chosen: best.id,
             options: options.filter(

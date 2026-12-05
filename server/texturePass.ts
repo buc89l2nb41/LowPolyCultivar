@@ -6,13 +6,20 @@ import {
   paramsToArgs,
 } from "./presets.js";
 import { compareSpritePair } from "./spriteCompare.js";
-import { getAbsoluteSpriteVerdict, isAutoSelectVerdict } from "./spriteStatus.js";
+import { AUTO_SELECT_MAX_DIFF } from "./spriteStatus.js";
 
 export interface TextureCandidate {
   presetId: string;
   fileSizeBytes: number;
   maxDiff: number | null;
   meanDiff: number | null;
+  /** 가장 큰 텍스처의 한 변 (px). 텍스처가 없으면 0 */
+  maxTexture: number;
+}
+
+export interface TexturePassOptions {
+  /** 이보다 작게 줄인 후보는 고르지 않습니다. 원본 텍스처가 더 작으면 원본 크기가 기준입니다. */
+  minTextureSize?: number;
 }
 
 export interface TexturePassResult {
@@ -31,21 +38,23 @@ export async function runTexturePassPickSmallest(
   originalPath: string,
   sourcePath: string,
   workDir: string,
+  options: TexturePassOptions = {},
 ): Promise<TexturePassResult> {
   await mkdir(workDir, { recursive: true });
   const presets = getTextureOptimizationPresets();
   const scored: ScoredCandidate[] = [];
 
   const sourceStat = await stat(sourcePath);
+  // 원본과 원본을 비교해도 텍스처 크기와 렌더 상태를 같이 확인할 수 있습니다.
+  const measured = await compareSpritePair(originalPath, sourcePath);
   const sourceDiff =
-    sourcePath === originalPath
-      ? { maxDiff: 0, meanDiff: 0 }
-      : await compareSpritePair(originalPath, sourcePath);
+    sourcePath === originalPath ? { ...measured, maxDiff: 0, meanDiff: 0 } : measured;
   scored.push({
     presetId: "source",
     fileSizeBytes: sourceStat.size,
     maxDiff: sourceDiff.maxDiff,
     meanDiff: sourceDiff.meanDiff,
+    maxTexture: sourceDiff.maxTexture,
     outputPath: sourcePath,
   });
 
@@ -68,17 +77,19 @@ export async function runTexturePassPickSmallest(
       fileSizeBytes: fileStat.size,
       maxDiff: sprite.maxDiff,
       meanDiff: sprite.meanDiff,
+      maxTexture: sprite.maxTexture,
       outputPath,
     });
 
     await unlink(reportPath).catch(() => undefined);
   }
 
-  // 면을 줄일 때 이미 기준을 넘었다면, 거기서 거의 더 나빠지지 않는 것까지 받습니다.
+  // 최종 파일도 원본과 비교해 기준 안이어야 합니다. 없으면 텍스처를 줄이지 않은 파일을 씁니다.
+  const floor = Math.min(options.minTextureSize ?? 0, sourceDiff.maxTexture);
   const acceptable = scored.filter(
     (item) =>
-      isAutoSelectVerdict(getAbsoluteSpriteVerdict(item.maxDiff ?? 1)) ||
-      (item.maxDiff ?? 1) <= sourceDiff.maxDiff + 0.005,
+      (item.presetId === "source" || item.maxTexture >= floor) &&
+      (item.maxDiff ?? 1) < AUTO_SELECT_MAX_DIFF,
   );
   const pool =
     acceptable.length > 0
