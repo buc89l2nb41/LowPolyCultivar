@@ -7,7 +7,7 @@ const SIMILAR = 0.028;
 const CAUTION = 0.055;
 
 /** 자동으로 고를 때의 상한. server/spriteStatus.ts의 AUTO_SELECT_MAX_DIFF와 같습니다. */
-export const AUTO_PICK_MAX = 0.03;
+export const AUTO_PICK_MAX = 0.05;
 
 export function absoluteVerdict(maxDiff: number): Verdict {
   if (maxDiff < SIMILAR) return "similar";

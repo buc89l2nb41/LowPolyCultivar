@@ -8,19 +8,19 @@
 
 ### 실측 예시 (2026-12-05, MCP `cultivate_folder` 1회)
 
-GrowRoll용 생성 에셋 `tree.glb` 한 개를 자동 처리한 결과입니다. 유사도 점수는 4각도(0°·90°·180°·270°) 스프라이트의 픽셀 차이(MAE, 0~1)로, **낮을수록 원본과 비슷합니다** (0.028 미만 "유사", 0.055 미만 "주의"). 자동 선택은 최종 파일이 **0.03 미만**인 것만 고릅니다.
+GrowRoll용 생성 에셋 `tree.glb` 한 개를 자동 처리한 결과입니다. 유사도 점수는 4각도(0°·90°·180°·270°) 스프라이트의 픽셀 차이(MAE, 0~1)로, **낮을수록 원본과 비슷합니다** (0.028 미만 "유사", 0.055 미만 "주의"). 자동 선택은 최종 파일이 **0.05 미만**인 것만 고릅니다.
 
 | 항목 | 원본 | 자동 선택 결과 |
 |------|------|----------------|
-| 면(삼각형) 수 | 17,559 | 7,929 (약 45%) |
-| 파일 크기 | 2,593,948 B | 157,840 B (약 6.1%) |
-| 면만 줄였을 때 유사도 (원본 대비) | — | 0.0275 |
-| 최종 파일 유사도 (원본 대비, 텍스처 절반 크기 512px) | — | 0.0294 |
+| 면(삼각형) 수 | 17,559 | 5,715 (약 33%) |
+| 파일 크기 | 2,593,948 B | 135,116 B (약 5.2%) |
+| 면만 줄였을 때 유사도 (원본 대비) | — | 0.0457 ("주의" 구간) |
+| 최종 파일 유사도 (원본 대비, 텍스처 절반 크기 512px) | — | 0.0469 ("주의" 구간) |
 
-- 1차: 59개 프리셋 중 `si 0.47 · sa · se 0.1 · cc` 선택 (8,212면, 0.0262)
-- 2차(Re-cultivate): `si 0.75 · se 0.015 · vp 13` 선택 (7,929면, 0.0275)
-- 3차(텍스처): 0.03 미만 후보 중 가장 작은 `tex-ts-half` 선택 (256px는 125,044 B지만 0.0348로 탈락)
-- 처리 시간: 44초
+- 1차: 59개 프리셋 중 `si 0.33 · sa · se 0.1 · cc` 선택 (5,794면, 0.0451)
+- 2차(Re-cultivate): `si 0.6 · se 0.02 · vp 12` 선택 (5,715면, 0.0457)
+- 3차(텍스처): 0.05 미만 후보 중 가장 작은 `tex-ts-half` 선택 (256px는 102,320 B지만 0.0505로 탈락)
+- 처리 시간: 48초
 - 원본과 결과를 네 방향에서 나란히 그린 비교 그림(`tree.compare.png`)이 결과와 함께 저장됩니다
 
 **한계:** 유사도는 정해진 4각도 정지 화면의 픽셀 차이만 보므로, 위·아래에서 보이는 깨짐이나 애니메이션 중 문제는 잡지 못합니다. 그래서 결과 폴더의 비교 그림이나 3D 비교 화면에서 사람이 한 번 확인하는 것을 전제로 합니다.
@@ -334,9 +334,9 @@ data/            업로드 워크스페이스 (gitignored)
 
 ## Pipeline (여러 모델 자동 처리, 파일당)
 
-1. Geometry presets → sprite compare → lowest triangles with maxDiff < 0.03
+1. Geometry presets → sprite compare → lowest triangles with maxDiff < 0.05
 2. Re-cultivate from selection → sprite compare again
-3. Texture presets → smallest file with maxDiff < 0.03 against the original (not below 256px unless the original is smaller)
+3. Texture presets → smallest file with maxDiff < 0.05 against the original (not below 256px unless the original is smaller)
 4. Write `<name>.compare.png` (original on top, result below, 4 angles)
 
 ## License

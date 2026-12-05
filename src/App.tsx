@@ -6,7 +6,7 @@ import { filesFromDrop, usableModels } from "./lib/files";
 
 // 실제로 이 도구로 줄인 나무 모델입니다 (README의 실측 예시와 같은 파일).
 const SAMPLE = { url: "/samples/tree.glb", faces: 17559, bytes: 2_593_948 };
-const SAMPLE_LIGHT = { url: "/samples/tree-light.glb", faces: 7929, bytes: 157_840 };
+const SAMPLE_LIGHT = { url: "/samples/tree-light.glb", faces: 5715, bytes: 135_116 };
 
 export default function App() {
   const [files, setFiles] = useState<File[]>([]);

@@ -9,9 +9,9 @@ export const SPRITE_THRESHOLDS = {
 
 /**
  * 자동으로 고를 때 넘으면 안 되는 차이 (가장 나쁜 각도 기준).
- * "주의" 구간 끝(0.055) 가까이에서는 텍스처 경계 자국이 눈에 보여서 더 엄격하게 둡니다.
+ * "주의" 구간 끝(0.055)에 바로 붙은 결과는 텍스처 경계 자국이 보일 수 있어 조금 안쪽에 둡니다.
  */
-export const AUTO_SELECT_MAX_DIFF = 0.03;
+export const AUTO_SELECT_MAX_DIFF = 0.05;
 
 export type SpriteVerdict = "similar" | "caution" | "different";
 
